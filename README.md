@@ -2,6 +2,8 @@
 
 **PixelClean** checks JPEG, PNG and WebP images for AI generation metadata and embedded Content Credentials (C2PA). Save a copy without prompts, workflows, image descriptions, credentials, EXIF or GPS data. Files stay on your device.
 
+**[Try PixelClean in your browser](https://rishiksaib.github.io/ai-image-metadata-remover/)** · [Run locally](#run-locally) · [What gets removed?](#what-gets-removed)
+
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Frishiksaib%2Fai-image-metadata-remover)
 
 ![PixelClean showing the AI-generated orange coupe with embedded Content Credentials](docs/preview.png)
