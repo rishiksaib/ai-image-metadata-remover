@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Check images for AI generation metadata and embedded Content Credentials (C2PA). Remove prompts, workflows, EXIF and GPS from JPG, PNG and WebP files locally.">
+  <link rel="icon" href="./icon.svg">
+  <title>PixelClean — AI image metadata remover by Rishik Sai</title>
+  <script type="module" crossorigin src="./assets/index-Bja9K22d.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BHqvW3Sp.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="./"><img src="./icon.svg" width="32" height="32" alt="">PixelClean</a>
+    <nav>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/rishiksaib/ai-image-metadata-remover" id="github">GitHub<i data-icon="ArrowUpRight"></i></a>
+      <button id="theme" aria-label="Switch theme"></button>
+    </nav>
+  </header>
+  <main>
+    <section id="drop" aria-labelledby="title">
+      <div class="intro">
+        <h1 id="title">Remove AI image <br>metadata</h1>
+        <p class="lead">Check for AI prompts, generation settings and Content Credentials (C2PA). Remove them along with GPS and camera details.</p>
+        <input type="file" id="files" multiple accept="image/png,image/jpeg,image/webp" hidden>
+        <div class="actions">
+          <button id="pick" class="primary"><i data-icon="Plus"></i><span>Choose images</span></button>
+          <span class="hint">or drop them anywhere</span>
+        </div>
+        <p class="limits">JPG, PNG, WebP <span>·</span> Up to 25 MB each</p>
+        <p class="privacy"><i data-icon="LockKeyhole"></i>Images stay on your device</p>
+      </div>
+      <figure id="demo">
+        <div class="frame">
+          <img id="photo" alt="AI-generated scene of an orange coupe on a mountain road in the Dolomites" width="1448" height="1086" draggable="false">
+          <div class="finder" aria-hidden="true"></div>
+          <div class="readout" aria-live="polite">
+            <p class="origin">AI-generated with ChatGPT</p>
+            <dl id="fields" hidden>
+              <dt>AI metadata</dt><dd id="sample-ai"></dd>
+              <dt>Content Credentials</dt><dd id="sample-credentials"></dd>
+              <dt>File size</dt><dd id="sample-size"></dd>
+            </dl>
+          </div>
+        </div>
+        <figcaption>
+          <button id="sample" disabled>Compare samples<i data-icon="ArrowUpRight"></i></button>
+          <div class="switch" role="group" aria-label="AI-generated sample">
+            <button id="before" disabled aria-pressed="true">Original</button>
+            <button id="after" aria-pressed="false" disabled>Cleaned</button>
+          </div>
+        </figcaption>
+      </figure>
+    </section>
+    <div id="drag" hidden>Drop images to remove metadata</div>
+    <p role="status" id="status"></p>
+    <section id="results" hidden>
+      <div class="bar">
+        <h2>Results</h2>
+        <button id="clear">Clear all</button>
+        <button id="zip" class="primary"><i data-icon="Download"></i>Download ZIP</button>
+      </div>
+      <p class="note">Missing tags don’t rule out AI use. Cameras can also add Content Credentials. PixelClean detects embedded credentials without verifying their signatures.</p>
+      <p id="demo-note" class="note" hidden>ChatGPT generated the orange coupe image. Its original PNG declares AI generation in its C2PA record. Removing that record leaves the image itself unchanged.</p>
+      <div id="list"></div>
+    </section>
+    <template id="row">
+      <article>
+        <img class="preview" alt="">
+        <div class="info"><h3></h3><small></small></div>
+        <dl class="compare">
+          <dt>AI metadata</dt><dd class="ai"></dd>
+          <dt>Content Credentials</dt><dd class="credentials"></dd>
+          <dt>Other metadata</dt><dd class="other"></dd>
+          <dt>Cleaned copy</dt><dd class="cleaned"></dd>
+        </dl>
+        <a download><i data-icon="Download"></i>Download</a>
+        <button class="remove" aria-label="Remove image"><i data-icon="X"></i></button>
+      </article>
+    </template>
+    <section id="faq" aria-labelledby="faq-title">
+      <h2 id="faq-title">Common questions</h2>
+      <div>
+        <details>
+          <summary>Can I tell if an image was made with AI?</summary>
+          <p>Sometimes the file contains clues such as a prompt, a ComfyUI workflow or a label declaring AI use. Editing software and social platforms can change or erase those fields. An empty result leaves the image’s origin unknown.</p>
+          <p>Content Credentials (C2PA) can describe how a photo was captured or edited. Their presence alone says nothing about AI use. PixelClean looks for embedded C2PA data. It doesn’t verify signatures, look up external records or analyze pixels.</p>
+        </details>
+        <details>
+          <summary>What gets removed?</summary>
+          <p>PixelClean strips EXIF, GPS, XMP, IPTC and embedded text. These can include camera settings, dates, locations, Stable Diffusion prompts, seeds and ComfyUI workflows. It also removes embedded Content Credentials (C2PA) and image descriptions. Keep your originals for attribution.</p>
+          <p>The results show the categories detected in each file. Dimensions, filenames and anything visible in the picture can still reveal personal details.</p>
+        </details>
+        <details>
+          <summary>Where do my images go?</summary>
+          <p>Your browser makes a new copy in memory. It never uploads your images or their metadata. You can disconnect after the page loads. Save your copies before closing the tab.</p>
+        </details>
+        <details>
+          <summary>Can I clean several photos at once?</summary>
+          <p>Select multiple still images, then download individual copies or a ZIP. Each image can be up to 25 MB, with a limit of 100 MB per batch.</p>
+        </details>
+        <details>
+          <summary>Will the image quality change?</summary>
+          <p>Most images keep the original compressed pixels. If a photo relies on EXIF orientation, your browser renders it again to keep it upright. This can change the quality or file format. Removing a color profile can also shift colors.</p>
+        </details>
+        <details>
+          <summary>Does this remove SynthID or visible watermarks?</summary>
+          <p>No. Watermarks embedded in the pixels remain. Removing metadata doesn’t change how an image was created. Follow the attribution and AI disclosure rules where you publish.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <span>By <a href="https://rishiksai.online">Rishik Sai Bandari</a></span>
+    <span>Delicate Arch photo by <a href="https://commons.wikimedia.org/wiki/File:Delicate_arch_sunset.jpg">Palacemusic</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a></span>
+    <a href="https://rishiksai.online/tools">More tools<i data-icon="ArrowUpRight"></i></a>
+  </footer>
+</body>
+</html>
