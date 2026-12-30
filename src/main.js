@@ -1,0 +1,161 @@
+import './style.css'
+import { ArrowRight, Download, Layers, LockKeyhole, MapPin, Moon, ShieldCheck,
+  Sparkles, Star, Sun, Upload, X, createElement } from 'lucide'
+import { zipSync } from 'fflate'
+import { strip } from './metadata.js'
+import sample from './sample.png?inline'
+
+const $ = selector => document.querySelector(selector)
+const icons = { ArrowRight, Download, Layers, LockKeyhole, MapPin, ShieldCheck, Sparkles, Star, Upload, X }
+const icon = shape => createElement(shape, { 'aria-hidden': true })
+for (const root of [document, $('#row').content]) {
+  root.querySelectorAll('[data-icon]').forEach(node => node.replaceWith(icon(icons[node.dataset.icon])))
+}
+function theme(dark) {
+  document.documentElement.classList.toggle('dark', dark)
+  $('#theme').replaceChildren(icon(dark ? Sun : Moon))
+  $('#theme').setAttribute('aria-label', dark ? 'Use light theme' : 'Use dark theme')
+}
+theme(matchMedia('(prefers-color-scheme: dark)').matches)
+$('#theme').onclick = () => theme(!document.documentElement.classList.contains('dark'))
+
+const results = new Map()
+let busy = false
+const size = n => n >= 1e6 ? (n / 1e6).toFixed(2) + ' MB' : Math.ceil(n / 1000) + ' KB'
+
+function refresh() {
+  const any = !!$('#list').children.length
+  $('#results').hidden = !any
+  document.body.classList.toggle('busy-results', any)
+  $('#zip').disabled = busy || !results.size
+  for (const button of document.querySelectorAll('#pick,#sample,#clear,.remove')) button.disabled = busy
+  if (!busy) $('#status').textContent = ''
+}
+
+async function oriented(file, type) {
+  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
+  const canvas = document.createElement('canvas')
+  canvas.width = bitmap.width
+  canvas.height = bitmap.height
+  try {
+    canvas.getContext('2d').drawImage(bitmap, 0, 0)
+    const rendered = await new Promise(resolve => canvas.toBlob(resolve, type, 0.98))
+    if (!rendered) throw Error('Unable to render this image.')
+    return strip(await rendered.arrayBuffer()).blob
+  } finally {
+    bitmap.close()
+    canvas.width = 0
+  }
+}
+
+async function clean(file, row) {
+  if (file.size > 25e6) throw Error('File exceeds 25 MB.')
+  const original = strip(await file.arrayBuffer())
+  const blob = original.rotate ? await oriented(file, original.blob.type) : original.blob
+  const after = strip(await blob.arrayBuffer())
+  if (after.tags.length) throw Error('Could not verify this file.')
+  const preview = row.querySelector('img')
+  const url = URL.createObjectURL(blob)
+  preview.src = url
+  try {
+    await preview.decode()
+  } catch {
+    URL.revokeObjectURL(url)
+    throw Error('Cannot decode this image.')
+  }
+  const base = file.name.replace(/\.[^.]*$/, '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').slice(0, 120) || 'image'
+  const ext = blob.type === 'image/jpeg' ? 'jpg' : blob.type.split('/')[1]
+  const existing = new Set([...results.values()].map(item => item.name.toLowerCase()))
+  let name = base + '-clean.' + ext
+  for (let i = 2; existing.has(name.toLowerCase()); i++) name = base + '-clean-' + i + '.' + ext
+  const link = row.querySelector('a')
+  link.download = name
+  link.href = url
+  row.querySelector('small').textContent = [size(file.size) + ' → ' + size(blob.size), ext.toUpperCase(),
+    preview.naturalWidth + ' × ' + preview.naturalHeight, original.rotate && 'Re-encoded for orientation'].filter(Boolean).join(' · ')
+  const [beforeText, afterText] = row.querySelectorAll('.compare span')
+  beforeText.textContent = original.tags.join(', ') || 'None detected'
+  afterText.textContent = 'None detected'
+  results.set(row, { name, blob, url })
+}
+
+function remove(row) {
+  if (results.has(row)) URL.revokeObjectURL(results.get(row).url)
+  results.delete(row)
+  row.remove()
+  refresh()
+}
+
+async function processFiles(files) {
+  if (busy || !files.length) return
+  if (files.reduce((sum, file) => sum + file.size, 0) +
+      [...results.values()].reduce((sum, item) => sum + item.blob.size, 0) > 100e6) {
+    $('#status').textContent = 'Use batches under 100 MB. Clear previous results to free space.'
+    return
+  }
+  busy = true
+  refresh()
+  try {
+    for (const [index, file] of files.entries()) {
+      $('#status').textContent = 'Cleaning image ' + (index + 1) + ' of ' + files.length + '…'
+      const row = document.importNode($('#row').content.firstElementChild, true)
+      row.querySelector('h3').textContent = file.name
+      row.querySelector('.remove').onclick = () => remove(row)
+      try {
+        await clean(file, row)
+      } catch (error) {
+        row.querySelectorAll('img,.compare,a').forEach(node => node.remove())
+        row.querySelector('small').className = 'error'
+        row.querySelector('small').textContent = error instanceof RangeError ? 'Damaged or unsupported image.' : error.message
+      }
+      $('#list').append(row)
+      refresh()
+    }
+  } finally {
+    busy = false
+    refresh()
+  }
+}
+
+$('#pick').onclick = () => $('#files').click()
+$('#files').onchange = event => {
+  processFiles([...event.target.files])
+  event.target.value = ''
+}
+$('#sample').onclick = async () => {
+  const blob = await (await fetch(sample)).blob()
+  processFiles([new File([blob], 'alpine-dawn.png', { type: 'image/png' })])
+}
+$('#clear').onclick = () => [...$('#list').children].forEach(remove)
+const drop = $('#drop')
+drop.ondragover = event => {
+  event.preventDefault()
+  drop.classList.add('drag')
+}
+drop.ondragleave = event => {
+  if (!drop.contains(event.relatedTarget)) drop.classList.remove('drag')
+}
+drop.ondrop = event => {
+  event.preventDefault()
+  drop.classList.remove('drag')
+  processFiles([...event.dataTransfer.files])
+}
+$('#zip').onclick = async () => {
+  busy = true
+  refresh()
+  $('#status').textContent = 'Preparing ZIP…'
+  try {
+    const files = Object.create(null)
+    for (const { name, blob } of results.values()) files[name] = new Uint8Array(await blob.arrayBuffer())
+    const link = document.createElement('a')
+    link.download = 'clean-images.zip'
+    link.href = URL.createObjectURL(new Blob([zipSync(files, { level: 0 })], { type: 'application/zip' }))
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+  } catch {
+    alert('Could not create ZIP. Try downloading individual images.')
+  } finally {
+    busy = false
+    refresh()
+  }
+}

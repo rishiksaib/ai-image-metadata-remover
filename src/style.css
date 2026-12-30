@@ -1,0 +1,110 @@
+@import '@fontsource-variable/manrope';
+@import '@fontsource-variable/space-grotesk';
+
+:root {
+  --bg:#f8f8fe; --text:#19172f; --muted:#64647a; --line:#e3e2ee;
+  --surface:#fff; --accent:#623cf1; --soft:#efebff; --stroke:#c2b4fa;
+  --green:#127554; --mint:#e1f7ed;
+  color-scheme:light;
+}
+:root.dark {
+  --bg:#11111c; --text:#f5f4ff; --muted:#b5b5ce; --line:#33324a;
+  --surface:#1c1c2b; --accent:#b5a0ff; --soft:#302950; --stroke:#706493;
+  --green:#74e5b0; --mint:#12392e;
+  color-scheme:dark;
+}
+* { box-sizing:border-box }
+body { margin:0; background:radial-gradient(ellipse 65% 420px at 50% 300px,var(--soft),transparent),var(--bg); color:var(--text); font:500 16px/1.55 'Manrope Variable',sans-serif }
+a,button { color:inherit; font:inherit; text-decoration:none; font-weight:700; font-size:14px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:9px; transition:background .15s,color .15s,transform .15s }
+a:hover,button:hover,summary:hover { color:var(--accent) }
+button { background:none; border:0; padding:6px }
+button:disabled { opacity:.55; cursor:wait }
+svg { width:19px; height:19px; flex:none }
+header,footer,.bar,nav { display:flex; align-items:center; justify-content:space-between }
+header,footer { width:min(1140px,92%); margin:auto; padding:24px 0 }
+.brand,h1,h2,h3 { font-family:'Space Grotesk Variable',sans-serif; letter-spacing:-.045em; margin:0; font-weight:700; line-height:1.15 }
+.brand { font-size:24px }
+nav { gap:22px }
+#theme,.github { border:1px solid var(--line); background:var(--surface); border-radius:11px; height:40px }
+#theme { width:40px }
+.github { padding:0 16px }
+.github svg { width:17px; fill:#ffce59; stroke:#ac7300 }
+main { width:min(932px,92%); margin:auto }
+.hero { text-align:center; padding:52px 0 38px }
+p { color:var(--muted); margin:0 }
+.badge { display:inline-flex; align-items:center; gap:7px; background:var(--mint); color:var(--green); padding:6px 13px; border-radius:20px; font-size:13px; font-weight:750 }
+.badge svg { width:15px; height:15px }
+h1 { font-size:clamp(40px,5.3vw,66px); letter-spacing:-.065em; margin:17px 0 15px }
+h1 span,#sample,footer a { color:var(--accent) }
+.hero p:last-child { font-size:18px }
+#drop { border:2px dashed var(--stroke); background:var(--surface); border-radius:26px; min-height:320px; padding:38px 22px; display:flex; align-items:center; justify-content:center; gap:11%; box-shadow:0 12px 50px #4639900d }
+#drop.drag { border-color:var(--accent); background:var(--soft) }
+.art { position:relative; width:235px; aspect-ratio:1.25; margin-left:2%; pointer-events:none }
+.art img,.back { width:100%; height:100%; border-radius:18px; border:8px solid white; box-shadow:0 7px 22px #2b1a6e26,0 1px 4px #2b1a6e24; transform:rotate(-8deg); object-fit:cover; position:absolute }
+.back { transform:translate(11px,-5px) rotate(9deg); background:#c4b6ff }
+.tag { position:absolute; right:-25px; bottom:-15px; width:69px; height:69px; border:5px solid white; background:linear-gradient(135deg,#8964ff,#5431e4); border-radius:50%; display:grid; place-items:center; box-shadow:0 6px 20px #35197940 }
+.tag svg { color:white; width:34px; height:34px }
+.art b { position:absolute; font-size:40px; line-height:1; top:-20%; left:-11%; color:#926efb }
+.art b:nth-of-type(2) { font-size:22px; left:-17%; top:-1%; color:#ffb84a }
+.art b:nth-of-type(3) { font-size:26px; left:110%; top:10%; color:#a388ff }
+.actions { text-align:center }
+h2 { font-size:30px }
+.actions p { font-size:14px; margin:10px 0 24px }
+.primary { background:#623cf1; border-radius:12px; color:white; padding:12px 18px; box-shadow:0 3px 5px #583dc022 }
+.primary:hover,#sample:hover { transform:translateY(-2px) }
+.primary:hover { background:#5029d8; color:white }
+#pick { display:flex; margin:auto; font-size:16px; padding:15px 32px; min-width:226px }
+#sample { margin-top:12px }
+#sample svg { width:16px }
+.features { display:grid; grid-template-columns:repeat(3,1fr); gap:42px; margin:50px auto 76px; padding:0 8px }
+.features svg { color:var(--accent); width:25px; height:25px; margin-bottom:10px }
+h3 { font-size:19px; letter-spacing:-.03em; overflow-wrap:anywhere }
+.features p,details p { font-size:15px; margin-top:8px }
+#faq { max-width:760px; margin:0 auto 75px; padding-top:22px }
+#faq h2 { margin-bottom:24px }
+details,footer { border-top:1px solid var(--line); padding:20px 0 }
+summary { cursor:pointer; font-weight:700; list-style:none }
+summary::after { content:'+'; float:right }
+details[open] summary::after { content:'−' }
+footer { font-size:14px; color:var(--muted) }
+#status:not(:empty) { margin:20px 0; text-align:center }
+.bar { gap:12px; margin:30px 0 16px }
+#clear { margin-left:auto }
+article { display:flex; align-items:center; background:var(--surface); padding:22px; gap:18px; border:1px solid var(--line); border-radius:16px; margin:12px 0 }
+.preview { width:96px; height:96px; object-fit:cover; border-radius:10px }
+.info { flex:1; min-width:0 }
+small { color:var(--muted) }
+.compare { display:grid; grid-template-columns:auto 1fr; gap:2px 14px; font-size:14px; margin-top:8px }
+.compare span:last-child { color:var(--green) }
+.error { color:#cb4b41 }
+body.busy-results #drop { min-height:auto; padding:18px }
+body.busy-results .art,body.busy-results .actions h2,body.busy-results .actions p,body.busy-results #sample { display:none }
+@media(max-width:760px) {
+  header { padding:16px 0 }
+  .brand { font-size:19px; gap:6px }
+  .brand img { width:30px }
+  nav { gap:8px }
+  nav a:first-child { display:none }
+  .github { padding:0 10px; font-size:12px; gap:5px }
+  .hero { padding:30px 0 }
+  .hero p:last-child { font-size:16px }
+  h1 { font-size:clamp(34px,7.6vw,49px); text-wrap:balance }
+  h2 { font-size:24px }
+  #drop { flex-direction:column; gap:36px; padding:44px 10px 22px }
+  .art { width:158px; margin:0 }
+  .tag { width:50px; height:50px; right:-18px; border-width:3px }
+  .tag svg { width:26px; height:26px }
+  .art img,.back { border-width:5px; border-radius:12px }
+  .actions p { margin:8px 0 16px }
+  .features { grid-template-columns:1fr; margin:38px 0; gap:26px }
+  .features div { padding-left:42px; position:relative }
+  .features svg { position:absolute; left:0 }
+  article { flex-wrap:wrap; position:relative; padding:15px; gap:12px }
+  .info { padding-right:20px }
+  .remove { position:absolute; top:8px; right:6px }
+  .preview { width:56px; height:56px; align-self:flex-start }
+  article a { width:100% }
+  .bar { gap:5px }
+  .bar button { font-size:12px; padding:10px }
+  footer,footer a { font-size:12px }
+}
