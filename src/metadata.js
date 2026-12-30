@@ -1,5 +1,8 @@
+import { unzlibSync } from 'fflate'
+
 // Walk the image container. Never search compressed pixels for metadata.
 const ascii = new TextDecoder('latin1')
+const utf8 = new TextDecoder()
 const invalid = () => { throw Error('Damaged or unsupported image.') }
 const animated = () => { throw Error('Please choose a still image. Animation is unsupported.') }
 
@@ -25,11 +28,12 @@ function inspectText(text, state) {
 
 function inspectExif(bytes, state) {
   state.tags.add('EXIF')
+  if (bytes.length < 8) return
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length)
   const little = view.getUint16(0) === 0x4949
   const short = n => view.getUint16(n, little)
   const long = n => view.getUint32(n, little)
-  if ((!little && short(0) !== 0x4d4d) || short(2) !== 42) invalid()
+  if ((!little && short(0) !== 0x4d4d) || short(2) !== 42) return
 
   // Only follow the camera's EXIF subdirectory once. Optional text can be
   // malformed and still be removed by dropping the whole EXIF segment.
@@ -46,7 +50,10 @@ function inspectExif(bytes, state) {
       if (tag === 0x8825) state.tags.add('GPS location')
       if (tag === 0x010f || tag === 0x0110) state.tags.add('Camera')
       if (tag === 0x0132 || tag === 0x9003) state.tags.add('Date & time')
-      if (root && tag === 0x0112 && short(p + 8) > 1) state.rotate = true
+      if (root && tag === 0x0112 && short(p + 2) === 3 && long(p + 4) === 1) {
+        const value = short(p + 8)
+        if (value >= 1 && value <= 8) state.orientation = value
+      }
       if (root && tag === 0x8769) subdirectory = long(p + 8)
       if (![0x010e, 0x0131, 0x9286, 0x9c9c, 0x02bc].includes(tag)) continue
       const count = long(p + 4)
@@ -90,7 +97,40 @@ function inspectManifest(data, state, type) {
   }
 }
 
-function identify(data, state, fallback) {
+// Compressed PNG text has a plain keyword. Limit inflation across the
+// file and remove the whole chunk even if the optional text is unreadable.
+function pngText(data, type, state) {
+  const end = data.indexOf(0)
+  if (end < 1 || end > 79) return ''
+  const key = ascii.decode(data.subarray(0, end))
+  let start = end + 1
+  let compressed = type === 'zTXt'
+  if (type === 'iTXt') {
+    compressed = data[start] === 1
+    start += 2
+    for (let i = 0; i < 2; i++) {
+      const separator = data.indexOf(0, start)
+      if (separator < 0) return ''
+      start = separator + 1
+    }
+  } else if (compressed) start++
+  let text = data.subarray(start)
+  if (compressed) {
+    if (state.compressedBudget <= 0) return ''
+    const capacity = Math.min(262144, state.compressedBudget)
+    try {
+      text = unzlibSync(text, { out: new Uint8Array(capacity) })
+      state.compressedBudget -= Math.max(4096, text.length)
+    } catch {
+      state.compressedBudget -= capacity
+      return ''
+    }
+  }
+  const decoder = type === 'iTXt' ? utf8 : ascii
+  return key + '\0' + decoder.decode(text.subarray(0, 262144))
+}
+
+function identify(data, state, fallback, type) {
   if (fallback === 'JUMBF' || fallback === 'C2PA') return inspectManifest(data, state, fallback)
   const head = ascii.decode(data.subarray(0, 128))
   if (head.startsWith('Exif\0\0')) return inspectExif(data.subarray(6), state)
@@ -102,7 +142,7 @@ function identify(data, state, fallback) {
   } else state.tags.add(fallback)
 
   if (['PNG text', 'XMP', 'Comment', 'IPTC / Photoshop'].includes(fallback) || /xmp|ns.adobe.com\/xap/i.test(head)) {
-    const text = ascii.decode(data.subarray(0, 262144))
+    const text = fallback === 'PNG text' ? pngText(data, type, state) : utf8.decode(data.subarray(0, 262144))
     if (/^(description|image description)\0/i.test(head) || /<dc:description\b/i.test(text)) {
       state.tags.add('Image description')
     }
@@ -124,7 +164,7 @@ function png(bytes, view, state) {
         eXIf: 'EXIF', tEXt: 'PNG text', zTXt: 'PNG text', iTXt: 'PNG text',
         caBX: 'JUMBF', iCCP: 'Color profile', tIME: 'Date & time',
       }[type]
-      identify(bytes.subarray(p + 8, end - 4), state, label || 'PNG ancillary data')
+      identify(bytes.subarray(p + 8, end - 4), state, label || 'PNG ancillary data', type)
     }
     if (type === 'IEND') {
       if (end < bytes.length) state.tags.add('Trailing data')
@@ -205,7 +245,7 @@ function webp(bytes, view, state) {
 export function strip(buffer) {
   const bytes = new Uint8Array(buffer)
   const view = new DataView(buffer)
-  const state = { tags: new Set(), ai: new Set(), credentials: false, rotate: false }
+  const state = { tags: new Set(), ai: new Set(), credentials: false, orientation: 1, compressedBudget: 1048576 }
   let type, parts
   if (view.getUint16(0) === 0xffd8) {
     type = 'image/jpeg'
@@ -223,6 +263,7 @@ export function strip(buffer) {
     other: [...state.tags],
     ai: [...state.ai],
     credentials: state.credentials,
-    rotate: state.rotate,
+    orientation: state.orientation,
+    rotate: state.orientation !== 1,
   }
 }

@@ -35,6 +35,21 @@ npm run dev
 
 Open the URL printed by Vite. To verify a production build, run `npm test`, `npm run build`, then `npm run preview`. For static hosting, publish the contents of `dist/`. No accounts, API keys, database or server functions are required by the app.
 
+## Browser checks
+
+The optional [browser test](test/browser.py) runs against a local production build with Chromium, Python 3.10+, Playwright and Pillow. It creates temporary images, goes offline, then checks the sample comparison, downloads, extracted ZIP contents, transparency and all eight EXIF orientations in JPEG, PNG and WebP. It also checks that the browser makes no HTTP requests during local processing.
+
+In a Python virtual environment with the npm dependencies already installed, run
+
+```sh
+python -m pip install pillow playwright
+python -m playwright install chromium
+npm run build
+python test/browser.py
+```
+
+Set `CHROMIUM_PATH` to use an existing Chromium executable instead of installing a browser.
+
 ## What gets removed?
 
 | Format | Removed | Preserved in the usual case |

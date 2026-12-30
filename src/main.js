@@ -71,14 +71,28 @@ function refresh() {
   if (!busy) $('#status').textContent = ''
 }
 
-async function oriented(file, type) {
-  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
+async function oriented({ blob, orientation }) {
+  // Decode the stripped bytes so the browser cannot also apply EXIF.
+  // Browser support for WebP orientation in particular is inconsistent.
+  const bitmap = await createImageBitmap(blob)
+  const { width: w, height: h } = bitmap
+  const transforms = {
+    2: [-1, 0, 0, 1, w, 0],
+    3: [-1, 0, 0, -1, w, h],
+    4: [1, 0, 0, -1, 0, h],
+    5: [0, 1, 1, 0, 0, 0],
+    6: [0, 1, -1, 0, h, 0],
+    7: [0, -1, -1, 0, h, w],
+    8: [0, -1, 1, 0, 0, w],
+  }
   const canvas = document.createElement('canvas')
-  canvas.width = bitmap.width
-  canvas.height = bitmap.height
+  canvas.width = orientation >= 5 ? h : w
+  canvas.height = orientation >= 5 ? w : h
   try {
-    canvas.getContext('2d').drawImage(bitmap, 0, 0)
-    const rendered = await new Promise(resolve => canvas.toBlob(resolve, type, 0.98))
+    const context = canvas.getContext('2d')
+    context.setTransform(...transforms[orientation])
+    context.drawImage(bitmap, 0, 0)
+    const rendered = await new Promise(resolve => canvas.toBlob(resolve, blob.type, 0.98))
     if (!rendered) throw Error('Unable to render this image.')
     return strip(await rendered.arrayBuffer()).blob
   } finally {
@@ -90,7 +104,7 @@ async function oriented(file, type) {
 async function clean(file, row) {
   if (file.size > 25e6) throw Error('File exceeds 25 MB.')
   const original = strip(await file.arrayBuffer())
-  const blob = original.rotate ? await oriented(file, original.blob.type) : original.blob
+  const blob = original.rotate ? await oriented(original) : original.blob
   const after = strip(await blob.arrayBuffer())
   if (after.tags.length) throw Error('Could not verify this file.')
   const preview = row.querySelector('img')

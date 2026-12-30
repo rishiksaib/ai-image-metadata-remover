@@ -1,5 +1,13 @@
-@import '@fontsource-variable/inter';
 @import '@fontsource/ibm-plex-mono/latin-400.css';
+
+/* Load the interface font once. File names use local fallback fonts for other scripts. */
+@font-face {
+  font-family: 'Inter Variable';
+  src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
 
 :root {
   color-scheme: light;

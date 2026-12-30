@@ -1,4 +1,5 @@
 import { test } from 'node:test'
+import { deflateSync, crc32 } from 'node:zlib'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { strip } from '../src/metadata.js'
@@ -160,4 +161,31 @@ test('the generated demo PNG has real AI source metadata and retains its pixels 
   assert.ok(start > 8)
   const end = start + png.readUInt32BE(start) + 12
   assert.deepEqual(Buffer.from(output), Buffer.concat([png.subarray(0, start), png.subarray(end)]))
+})
+
+test('PNG descriptions support compressed Latin-1 and UTF-8 metadata', async () => {
+  const base = Buffer.from(await strip(fixture('fixtures/ai-tags-demo.png')).blob.arrayBuffer())
+  for (const [type, value] of [
+    ['zTXt', Buffer.concat([Buffer.from('Description\0\0'), deflateSync('Generated with Stable Diffusion')])],
+    ['iTXt', Buffer.from('Description\0\0\0en\0\0Created with DALL·E 3')],
+    ['iTXt', Buffer.concat([Buffer.from('Description\0\x01\0en\0\0'), deflateSync('Midjourney')])],
+  ]) {
+    const chunk = Buffer.alloc(value.length + 12)
+    chunk.writeUInt32BE(value.length)
+    chunk.write(type, 4)
+    value.copy(chunk, 8)
+    chunk.writeUInt32BE(crc32(chunk.subarray(4, -4)), chunk.length - 4)
+    const input = Buffer.concat([base.subarray(0, 33), chunk, base.subarray(33)])
+    const { ai, blob } = strip(Uint8Array.from(input).buffer)
+    assert.deepEqual(ai, ['AI tool mentioned'])
+    assert.deepEqual(Buffer.from(await blob.arrayBuffer()), base)
+  }
+})
+
+test('damaged EXIF can be discarded without rejecting the JPEG', async () => {
+  const data = jpgSegment(0xe1, Buffer.from('Exif\0\0bad'))
+  const { blob, tags } = strip(data)
+  assert.ok(tags.includes('EXIF'))
+  const reference = strip(fixture('fixtures/pic.jpg'))
+  assert.deepEqual(await blob.arrayBuffer(), await reference.blob.arrayBuffer())
 })
