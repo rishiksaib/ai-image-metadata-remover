@@ -8,7 +8,7 @@ function fixture(path) {
 }
 
 for (const [name, expected] of [
-  ['../src/ai-tags-demo.png', ['AI prompt / settings', 'AI workflow', 'XMP']],
+  ['fixtures/ai-tags-demo.png', ['AI prompt / settings', 'AI workflow', 'XMP']],
   ['fixtures/pic.jpg', ['EXIF', 'GPS location', 'Camera']],
   ['fixtures/pic.webp', ['EXIF', 'GPS location', 'Camera']],
   ['fixtures/rot.jpg', ['EXIF', 'GPS location', 'Camera']],
@@ -32,7 +32,7 @@ for (const [name, expected] of [
 
 test('rejects damaged images and unsupported input', () => {
   assert.throws(() => strip(new ArrayBuffer(10)))
-  for (const name of ['../src/ai-tags-demo.png', 'fixtures/pic.jpg', 'fixtures/pic.webp']) {
+  for (const name of ['fixtures/ai-tags-demo.png', 'fixtures/pic.jpg', 'fixtures/pic.webp']) {
     assert.throws(() => strip(fixture(name).slice(0, -1)))
   }
 })
@@ -47,7 +47,7 @@ test('discards a comment between JPEG scans and ignores escaped markers', async 
 })
 
 test('refuses animated containers instead of losing frames', () => {
-  const png = fixture('../src/ai-tags-demo.png')
+  const png = fixture('fixtures/ai-tags-demo.png')
   new Uint8Array(png).set(Buffer.from('acTL'), 37)
   assert.throws(() => strip(png), /Animation/)
   const webp = fixture('fixtures/pic.webp')
@@ -122,7 +122,7 @@ test('recognizes C2PA separately from generic JPEG JUMBF data', async () => {
 })
 
 test('PNG caBX and WebP C2PA blocks are detected and removed independently of AI fields', async () => {
-  const png = Buffer.from(fixture('../src/ai-tags-demo.png'))
+  const png = Buffer.from(fixture('fixtures/ai-tags-demo.png'))
   const webp = Buffer.from(fixture('fixtures/pic.webp'))
   const pngHeader = Buffer.from('0000002663614258', 'hex')
   const webpHeader = Buffer.from('4332504126000000', 'hex')
@@ -139,4 +139,25 @@ test('PNG caBX and WebP C2PA blocks are detected and removed independently of AI
     assert.equal(Buffer.from(data).includes('jumdc2pa'), false)
     assert.equal(strip(data).credentials, false)
   }
+})
+
+test('the generated demo PNG has real AI source metadata and retains its pixels after cleaning', async () => {
+  const input = fixture('../src/alpine-drive.png')
+  const before = strip(input)
+  assert.ok(before.credentials)
+  assert.ok(before.ai.includes('AI source mentioned in C2PA'))
+  assert.ok(Buffer.from(input).includes('ChatGPT'))
+  const output = await before.blob.arrayBuffer()
+  const after = strip(output)
+  assert.equal(after.credentials, false)
+  assert.deepEqual(after.tags, [])
+  assert.deepEqual(after.ai, [])
+
+  // Remove only the single caBX chunk from the expected bytes. Every
+  // compressed pixel, header and checksum must otherwise match exactly.
+  const png = Buffer.from(input)
+  const start = png.indexOf('caBX') - 4
+  assert.ok(start > 8)
+  const end = start + png.readUInt32BE(start) + 12
+  assert.deepEqual(Buffer.from(output), Buffer.concat([png.subarray(0, start), png.subarray(end)]))
 })

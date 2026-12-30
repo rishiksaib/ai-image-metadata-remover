@@ -69,7 +69,7 @@ button {
 button:disabled { opacity: .5; cursor: wait }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 4px }
 svg { width: 18px; height: 18px; stroke-width: 1.6; flex: none }
-header, nav, .actions, .privacy, figcaption, .switch, .bar, footer, #empty {
+header, nav, .actions, .privacy, figcaption, .switch, .bar, footer {
   display: flex;
   align-items: center;
 }
@@ -138,7 +138,7 @@ nav a { min-height: 40px }
   text-shadow: 0 1px 4px #0009;
 }
 #fields { display: grid; grid-template-columns: max-content 1fr; gap: 0 20px }
-#empty { gap: 8px }
+.origin { margin-bottom: 8px; font: 500 18px/1.25 'Inter Variable', sans-serif; letter-spacing: -.02em }
 figcaption { padding-top: 16px; font-size: 14px }
 #sample { min-height: 40px }
 .switch { background: var(--wash); padding: 4px; border-radius: 10px }
@@ -231,6 +231,7 @@ small { display: block; margin-top: 4px }
   .switch button { padding: 0 12px }
   .readout { padding: 60px 24px 20px; font-size: 12px }
   #fields { gap: 0 12px }
+  .origin { font-size: 15px; margin-bottom: 4px }
   .finder { inset: 12px; --corner: 12px }
   #faq h2 { margin-bottom: 20px }
   summary { font-size: 16px }

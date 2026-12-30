@@ -1,5 +1,5 @@
-import source from './delicate-arch.jpg'
-import demo from './ai-tags-demo.png'
+import generated from './alpine-drive.png'
+import camera from './delicate-arch.jpg'
 import { strip } from './metadata.js'
 
 async function loadFile(url, name, type) {
@@ -8,17 +8,20 @@ async function loadFile(url, name, type) {
   return new File([await response.blob()], name, { type })
 }
 
-// Fetch both bundled examples once so the comparison also works offline.
+// The sample goes through the same local cleaner as user files. Only ship
+// the original PNG and build the second view in memory, even when offline.
 export async function loadSample() {
-  const [file, example] = await Promise.all([
-    loadFile(source, 'delicate-arch.jpg', 'image/jpeg'),
-    loadFile(demo, 'ai-tags-demo.png', 'image/png'),
-  ])
-  const scan = strip(await file.arrayBuffer())
-  if (strip(await scan.blob.arrayBuffer()).tags.length) throw Error('Could not verify sample.')
+  const file = await loadFile(generated, 'alpine-drive.png', 'image/png')
+  const original = strip(await file.arrayBuffer())
+  const cleaned = strip(await original.blob.arrayBuffer())
+  if (cleaned.tags.length) throw Error('Could not verify sample.')
   return {
-    file, example, scan,
-    original: URL.createObjectURL(file),
-    cleaned: URL.createObjectURL(scan.blob),
+    file,
+    original: { url: URL.createObjectURL(file), scan: original, size: file.size },
+    cleaned: { url: URL.createObjectURL(original.blob), scan: cleaned, size: original.blob.size },
   }
+}
+
+export function loadCameraPhoto() {
+  return loadFile(camera, 'delicate-arch.jpg', 'image/jpeg')
 }

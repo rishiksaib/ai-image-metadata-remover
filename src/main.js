@@ -1,11 +1,11 @@
 import './style.css'
-import { ArrowUpRight, Check, Download, LockKeyhole, Moon, Plus, Sun, X, createElement } from 'lucide'
-import { loadSample } from './sample.js'
+import { ArrowUpRight, Download, LockKeyhole, Moon, Plus, Sun, X, createElement } from 'lucide'
+import { loadCameraPhoto, loadSample } from './sample.js'
 import { zipSync } from 'fflate'
 import { strip } from './metadata.js'
 
 const $ = selector => document.querySelector(selector)
-const icons = { ArrowUpRight, Check, Download, LockKeyhole, Plus, X }
+const icons = { ArrowUpRight, Download, LockKeyhole, Plus, X }
 const icon = shape => createElement(shape, { 'aria-hidden': true })
 for (const root of [document, $('#row').content]) {
   root.querySelectorAll('[data-icon]').forEach(node => node.replaceWith(icon(icons[node.dataset.icon])))
@@ -20,33 +20,44 @@ $('#theme').onclick = () => theme(!document.documentElement.classList.contains('
 
 const aiLabel = scan => scan.ai.join(', ') || 'None detected'
 const credentialLabel = scan => scan.credentials ? 'C2PA detected' : 'None detected'
-let sample
+const size = n => n >= 1e6 ? (n / 1e6).toFixed(2) + ' MB' : Math.ceil(n / 1000) + ' KB'
+let sample, cameraPhoto
 function showSample(cleaned) {
-  $('#photo').src = cleaned ? sample.cleaned : sample.original
-  $('#fields').hidden = cleaned
-  $('#empty').hidden = !cleaned
+  const view = cleaned ? sample.cleaned : sample.original
+  const original = sample.original.scan
+  $('#photo').src = view.url
+  $('#sample-ai').textContent = view.scan.ai.length ? 'Detected' : original.ai.length ? 'Removed' : 'None detected'
+  $('#sample-credentials').textContent = view.scan.credentials ? 'C2PA detected' : original.credentials ? 'Removed' : 'None detected'
+  $('#sample-size').textContent = size(view.size)
+  $('#fields').hidden = false
   $('#before').setAttribute('aria-pressed', String(!cleaned))
   $('#after').setAttribute('aria-pressed', String(cleaned))
 }
 
+const results = new Map()
+let busy = false
+
+// The secondary photo should never delay or block the main comparison.
+loadCameraPhoto().then(photo => {
+  cameraPhoto = photo
+}).catch(() => {
+  cameraPhoto = null
+  $('#sample').textContent = 'Try this image'
+}).finally(() => {
+  $('#sample').disabled = busy || !sample || cameraPhoto === undefined
+})
+
 loadSample().then(data => {
   sample = data
-  $('#sample-ai').textContent = aiLabel(data.scan)
-  $('#sample-credentials').textContent = credentialLabel(data.scan)
-  $('#sample-exif').textContent = data.scan.tags.includes('EXIF') ? 'EXIF detected' : 'None detected'
   showSample(false)
   $('#before').onclick = () => showSample(false)
   $('#after').onclick = () => showSample(true)
-  $('#after').disabled = false
-  $('#sample').disabled = busy
-  $('#sample').onclick = () => processFiles([sample.example, sample.file])
+  $('#before').disabled = $('#after').disabled = false
+  $('#sample').disabled = busy || cameraPhoto === undefined
+  $('#sample').onclick = () => processFiles([sample.file, cameraPhoto].filter(Boolean))
 }).catch(() => {
   $('#demo').hidden = true
 })
-
-const results = new Map()
-let busy = false
-const size = n => n >= 1e6 ? (n / 1e6).toFixed(2) + ' MB' : Math.ceil(n / 1000) + ' KB'
 
 function refresh() {
   const any = !!$('#list').children.length
@@ -54,7 +65,7 @@ function refresh() {
   $('#demo-note').hidden = !$('#list .demo-file')
   document.body.classList.toggle('has-results', any)
   $('#pick span').textContent = any ? 'Add images' : 'Choose images'
-  $('#sample').disabled = busy || !sample
+  $('#sample').disabled = busy || !sample || cameraPhoto === undefined
   $('#zip').disabled = busy || !results.size
   for (const button of document.querySelectorAll('#pick,#clear,.remove')) button.disabled = busy
   if (!busy) $('#status').textContent = ''
@@ -101,7 +112,7 @@ async function clean(file, row) {
   link.href = url
   row.querySelector('small').textContent = [size(file.size) + ' → ' + size(blob.size), ext.toUpperCase(),
     preview.naturalWidth + ' × ' + preview.naturalHeight, original.rotate && 'Re-encoded for orientation'].filter(Boolean).join(' · ')
-  if (file === sample?.example) row.classList.add('demo-file')
+  if (file === sample?.file) row.classList.add('demo-file')
   row.querySelector('.ai').textContent = aiLabel(original)
   row.querySelector('.credentials').textContent = credentialLabel(original)
   row.querySelector('.other').textContent = original.other.join(', ') || 'None detected'

@@ -4,11 +4,13 @@
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Frishiksaib%2Fai-image-metadata-remover)
 
-![PixelClean showing AI metadata, Content Credentials and camera data for a sample photograph](docs/preview.png)
+![PixelClean showing the AI-generated orange coupe with embedded Content Credentials](docs/preview.png)
 
 ## Try it
 
-Choose **Compare samples** to scan a camera JPEG and an illustrated PNG with simulated AI prompt and workflow fields. The illustration demonstrates how generation tags appear in results. Switch between **Original** and **Cleaned** to see the effect on the photo.
+Switch between **Original** and **Cleaned** on the orange coupe image. ChatGPT generated this PNG. Its embedded C2PA record identifies ChatGPT and declares AI generation. PixelClean removes that record in the browser and rescans the result. Both views keep the origin label because the image is still AI-generated.
+
+Choose **Compare samples** to run the generated PNG and a camera JPEG through the same cleaner and download the results.
 
 Drop your images anywhere on the page or choose them from your device. Review the detected categories, download individual copies, or save the batch as a ZIP. Your originals stay untouched.
 
@@ -52,7 +54,7 @@ The [container parser](src/metadata.js) reads blocks directly. The browser verif
 
 [Delicate arch sunset.jpg](https://commons.wikimedia.org/wiki/File:Delicate_arch_sunset.jpg) by Palacemusic is bundled under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). This license also applies to the photo as shown in the screenshots and the metadata-stripped copy. Please keep this credit and license with any redistributed copies. The MIT license covers the project code.
 
-The sample readout uses the same scanner as your own files. If you replace the photo, update its credit, alt text and sample test.
+The orange coupe image in `src/alpine-drive.png` is the original ChatGPT output. Its origin label is specific to this example. The metadata and file size rows come from each file. If you replace the sample, update the label, alt text and sample test.
 
 ## Contributing
 
