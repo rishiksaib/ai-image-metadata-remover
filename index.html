@@ -5,39 +5,56 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Remove AI prompts, ComfyUI workflows, EXIF, GPS and XMP from JPEG, PNG and WebP images in your browser. Free, private, open source.">
   <link rel="icon" href="/icon.svg">
-  <title>AI Image Metadata Remover · Rishik Sai</title>
+  <title>PixelClean — Image metadata remover by Rishik Sai</title>
   <script type="module" src="/src/main.js"></script>
 </head>
 <body>
   <header>
-    <a class="brand" href="./"><img src="/icon.svg" width="36" alt="">PixelClean</a>
+    <a class="brand" href="./"><img src="/icon.svg" width="32" height="32" alt="">PixelClean</a>
     <nav>
       <a href="#faq">FAQ</a>
+      <a href="https://github.com/rishiksaib" id="github">GitHub<i data-icon="ArrowUpRight"></i></a>
       <button id="theme" aria-label="Switch theme"></button>
-      <a class="github" href="https://github.com/rishiksaib/ai-image-metadata-remover"><i data-icon="Star"></i> Star on GitHub</a>
     </nav>
   </header>
   <main>
-    <div class="hero">
-      <p class="badge"><i data-icon="LockKeyhole"></i>100% local processing</p>
-      <h1>AI Image <span>Metadata Remover</span></h1>
-      <p>Strip AI prompts, EXIF data and GPS locations from your images.<br>Everything stays on your device.</p>
-    </div>
-    <section id="drop" aria-label="Image selection">
-      <div class="art" aria-hidden="true">
-        <div class="back"></div>
-        <img src="./src/dawn.svg" alt="">
-        <b>✦</b><b>✦</b><b>✦</b>
-        <div class="tag"><i data-icon="ShieldCheck"></i></div>
-      </div>
-      <div class="actions">
-        <h2>Drop images here</h2>
-        <p>JPG, PNG or WebP · Up to 25 MB each</p>
+    <section id="drop" aria-labelledby="title">
+      <div class="intro">
+        <h1 id="title">Remove image <br>metadata</h1>
+        <p class="lead">Clear GPS coordinates, camera details and AI prompts before you share a photo.</p>
         <input type="file" id="files" multiple accept="image/png,image/jpeg,image/webp" hidden>
-        <button id="pick" class="primary"><i data-icon="Upload"></i>Choose images</button>
-        <button id="sample">Try a sample<i data-icon="ArrowRight"></i></button>
+        <div class="actions">
+          <button id="pick" class="primary"><i data-icon="Plus"></i><span>Choose images</span></button>
+          <span class="hint">or drop them anywhere</span>
+        </div>
+        <p class="limits">JPG, PNG, WebP <span>·</span> Up to 25 MB each</p>
+        <p class="privacy"><i data-icon="LockKeyhole"></i>Images stay on your device</p>
       </div>
+      <figure id="demo">
+        <div class="frame">
+          <img id="photo" alt="Delicate Arch in the orange light of sunset, Utah" width="2592" height="1944" draggable="false">
+          <div class="finder" aria-hidden="true"></div>
+          <div class="readout" aria-live="polite">
+            <!-- EXIF values from the bundled Delicate Arch photograph. -->
+            <dl id="fields">
+              <dt>Date taken</dt><dd>24 Aug 2005</dd>
+              <dt>Exposure</dt><dd>1/310 s</dd>
+              <dt>Aperture</dt><dd>f/3.3</dd>
+              <dt>ISO</dt><dd>125</dd>
+            </dl>
+            <p id="empty" hidden><i data-icon="Check"></i>No metadata detected</p>
+          </div>
+        </div>
+        <figcaption>
+          <button id="sample" disabled>Try this photo<i data-icon="ArrowUpRight"></i></button>
+          <div class="switch" role="group" aria-label="Sample photo">
+            <button id="before" aria-pressed="true">Original</button>
+            <button id="after" aria-pressed="false" disabled>Cleaned</button>
+          </div>
+        </figcaption>
+      </figure>
     </section>
+    <div id="drag" hidden>Drop images to remove metadata</div>
     <p role="status" id="status"></p>
     <section id="results" hidden>
       <div class="bar">
@@ -50,28 +67,43 @@
     <template id="row">
       <article>
         <img class="preview" alt="">
-        <div class="info">
-          <h3></h3>
-          <small></small>
-          <div class="compare"><strong>Before</strong><span></span><strong>After</strong><span></span></div>
-        </div>
-        <a class="primary" download><i data-icon="Download"></i>Download</a>
+        <div class="info"><h3></h3><small></small></div>
+        <dl class="compare"><dt>Original</dt><dd></dd><dt>Cleaned</dt><dd></dd></dl>
+        <a download><i data-icon="Download"></i>Download</a>
         <button class="remove" aria-label="Remove image"><i data-icon="X"></i></button>
       </article>
     </template>
-    <section class="features">
-      <div><i data-icon="Sparkles"></i><h3>AI generation data</h3><p>Remove embedded prompts, seeds and ComfyUI workflows.</p></div>
-      <div><i data-icon="MapPin"></i><h3>Photo privacy</h3><p>Clear camera details, timestamps and GPS coordinates.</p></div>
-      <div><i data-icon="Layers"></i><h3>Batch downloads</h3><p>Clean multiple images at once and save them in a ZIP.</p></div>
-    </section>
-    <section id="faq">
-      <h2>Frequently asked questions</h2>
-      <details><summary>What happens to my images?</summary><p>Your browser creates new files in memory. The originals stay untouched. The app sends no images or metadata to a server. Download your copies before closing this tab.</p></details>
-      <details><summary>Does this remove SynthID or visible watermarks?</summary><p>No. PixelClean removes file metadata, including embedded text and content credentials. Watermarks encoded in pixels remain. Removing metadata does not change how an image was created. Follow attribution and AI disclosure requirements.</p></details>
-      <details><summary>What does the comparison show?</summary><p>It shows categories of supported metadata found before and after cleaning. The app can remove a block even if it cannot identify individual fields inside it. Image dimensions, required rendering data and anything visible in the picture remain. Check filenames before sharing.</p></details>
-      <details><summary>Will the image quality change?</summary><p>In most cases, the original compressed pixels are copied directly. Photos that rely on EXIF orientation are rendered again to keep them upright, which can change quality or format. Removing embedded color profiles can shift colors. Only still images are supported.</p></details>
+    <section id="faq" aria-labelledby="faq-title">
+      <h2 id="faq-title">Common questions</h2>
+      <div>
+        <details>
+          <summary>What gets removed?</summary>
+          <p>PixelClean strips EXIF, GPS, XMP, IPTC and embedded text. These can include camera settings, dates, locations, Stable Diffusion prompts, seeds and ComfyUI workflows. Content credentials may also be removed. Keep your originals for attribution.</p>
+          <p>The results show the categories detected in each file. Dimensions, filenames and anything visible in the picture can still reveal personal details.</p>
+        </details>
+        <details>
+          <summary>Where do my images go?</summary>
+          <p>Your browser makes a new copy in memory. It never uploads your images or their metadata. You can disconnect after the page loads. Save your copies before closing the tab.</p>
+        </details>
+        <details>
+          <summary>Can I clean several photos at once?</summary>
+          <p>Select multiple still images, then download individual copies or a ZIP. Each image can be up to 25 MB, with a limit of 100 MB per batch.</p>
+        </details>
+        <details>
+          <summary>Will the image quality change?</summary>
+          <p>Most images keep the original compressed pixels. If a photo relies on EXIF orientation, your browser renders it again to keep it upright. This can change the quality or file format. Removing a color profile can also shift colors.</p>
+        </details>
+        <details>
+          <summary>Does this remove SynthID or visible watermarks?</summary>
+          <p>No. Watermarks embedded in the pixels remain. Removing metadata doesn’t change how an image was created. Follow the attribution and AI disclosure rules where you publish.</p>
+        </details>
+      </div>
     </section>
   </main>
-  <footer><span>Built by <a href="https://rishiksai.online">Rishik Sai Bandari</a></span><a href="https://rishiksai.online/tools">More tools ↗</a></footer>
+  <footer>
+    <span>By <a href="https://rishiksai.online">Rishik Sai Bandari</a></span>
+    <span>Photo by <a href="https://commons.wikimedia.org/wiki/File:Delicate_arch_sunset.jpg">Palacemusic</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a></span>
+    <a href="https://rishiksai.online/tools">More tools<i data-icon="ArrowUpRight"></i></a>
+  </footer>
 </body>
 </html>

@@ -11,8 +11,8 @@
     "test": "node --test"
   },
   "dependencies": {
-    "@fontsource-variable/manrope": "^6.0.0",
-    "@fontsource-variable/space-grotesk": "^6.0.2",
+    "@fontsource-variable/inter": "^6.0.2",
+    "@fontsource/ibm-plex-mono": "^6.0.2",
     "fflate": "^0.8.4",
     "lucide": "^1.97.0"
   },

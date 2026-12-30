@@ -8,7 +8,7 @@ function fixture(path) {
 }
 
 for (const [name, expected] of [
-  ['../src/sample.png', ['AI prompt / settings', 'AI workflow', 'XMP']],
+  ['fixtures/sample.png', ['AI prompt / settings', 'AI workflow', 'XMP']],
   ['fixtures/pic.jpg', ['EXIF', 'GPS location', 'Camera']],
   ['fixtures/pic.webp', ['EXIF', 'GPS location', 'Camera']],
   ['fixtures/rot.jpg', ['EXIF', 'GPS location', 'Camera']],
@@ -32,7 +32,7 @@ for (const [name, expected] of [
 
 test('rejects damaged images and unsupported input', () => {
   assert.throws(() => strip(new ArrayBuffer(10)))
-  for (const name of ['../src/sample.png', 'fixtures/pic.jpg', 'fixtures/pic.webp']) {
+  for (const name of ['fixtures/sample.png', 'fixtures/pic.jpg', 'fixtures/pic.webp']) {
     assert.throws(() => strip(fixture(name).slice(0, -1)))
   }
 })
@@ -47,10 +47,28 @@ test('discards a comment between JPEG scans and ignores escaped markers', async 
 })
 
 test('refuses animated containers instead of losing frames', () => {
-  const png = fixture('../src/sample.png')
+  const png = fixture('fixtures/sample.png')
   new Uint8Array(png).set(Buffer.from('acTL'), 37)
   assert.throws(() => strip(png), /Animation/)
   const webp = fixture('fixtures/pic.webp')
   new Uint8Array(webp).set(Buffer.from('ANIM'), 12)
   assert.throws(() => strip(webp), /Animation/)
+})
+
+test('the sample photo loses EXIF data and retains its original JPEG scans', async () => {
+  const input = fixture('../src/delicate-arch.jpg')
+  const { tags, blob, rotate } = strip(input)
+  assert.equal(rotate, false)
+  assert.ok(tags.includes('Camera') && tags.includes('Date & time'))
+  const output = await blob.arrayBuffer()
+  assert.deepEqual(strip(output).tags, [])
+  assert.equal(Buffer.from(output).includes('2005:08:24'), false)
+
+  // Compare the last scan through the end marker, skipping the embedded thumbnail.
+  const scan = buffer => {
+    const data = Buffer.from(buffer)
+    return data.subarray(data.lastIndexOf(Buffer.from([255, 218])), data.lastIndexOf(Buffer.from([255, 217])) + 2)
+  }
+  assert.ok(scan(output).length > 1000000)
+  assert.deepEqual(scan(output), scan(input))
 })

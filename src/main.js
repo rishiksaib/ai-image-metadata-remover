@@ -1,12 +1,11 @@
 import './style.css'
-import { ArrowRight, Download, Layers, LockKeyhole, MapPin, Moon, ShieldCheck,
-  Sparkles, Star, Sun, Upload, X, createElement } from 'lucide'
+import { ArrowUpRight, Check, Download, LockKeyhole, Moon, Plus, Sun, X, createElement } from 'lucide'
+import { loadSample } from './sample.js'
 import { zipSync } from 'fflate'
 import { strip } from './metadata.js'
-import sample from './sample.png?inline'
 
 const $ = selector => document.querySelector(selector)
-const icons = { ArrowRight, Download, Layers, LockKeyhole, MapPin, ShieldCheck, Sparkles, Star, Upload, X }
+const icons = { ArrowUpRight, Check, Download, LockKeyhole, Plus, X }
 const icon = shape => createElement(shape, { 'aria-hidden': true })
 for (const root of [document, $('#row').content]) {
   root.querySelectorAll('[data-icon]').forEach(node => node.replaceWith(icon(icons[node.dataset.icon])))
@@ -19,6 +18,27 @@ function theme(dark) {
 theme(matchMedia('(prefers-color-scheme: dark)').matches)
 $('#theme').onclick = () => theme(!document.documentElement.classList.contains('dark'))
 
+let sample
+function showSample(cleaned) {
+  $('#photo').src = cleaned ? sample.cleaned : sample.original
+  $('#fields').hidden = cleaned
+  $('#empty').hidden = !cleaned
+  $('#before').setAttribute('aria-pressed', String(!cleaned))
+  $('#after').setAttribute('aria-pressed', String(cleaned))
+}
+
+loadSample().then(data => {
+  sample = data
+  showSample(false)
+  $('#before').onclick = () => showSample(false)
+  $('#after').onclick = () => showSample(true)
+  $('#after').disabled = false
+  $('#sample').disabled = busy
+  $('#sample').onclick = () => processFiles([sample.file])
+}).catch(() => {
+  $('#demo').hidden = true
+})
+
 const results = new Map()
 let busy = false
 const size = n => n >= 1e6 ? (n / 1e6).toFixed(2) + ' MB' : Math.ceil(n / 1000) + ' KB'
@@ -26,9 +46,11 @@ const size = n => n >= 1e6 ? (n / 1e6).toFixed(2) + ' MB' : Math.ceil(n / 1000) 
 function refresh() {
   const any = !!$('#list').children.length
   $('#results').hidden = !any
-  document.body.classList.toggle('busy-results', any)
+  document.body.classList.toggle('has-results', any)
+  $('#pick span').textContent = any ? 'Add images' : 'Choose images'
+  $('#sample').disabled = busy || !sample
   $('#zip').disabled = busy || !results.size
-  for (const button of document.querySelectorAll('#pick,#sample,#clear,.remove')) button.disabled = busy
+  for (const button of document.querySelectorAll('#pick,#clear,.remove')) button.disabled = busy
   if (!busy) $('#status').textContent = ''
 }
 
@@ -73,9 +95,10 @@ async function clean(file, row) {
   link.href = url
   row.querySelector('small').textContent = [size(file.size) + ' → ' + size(blob.size), ext.toUpperCase(),
     preview.naturalWidth + ' × ' + preview.naturalHeight, original.rotate && 'Re-encoded for orientation'].filter(Boolean).join(' · ')
-  const [beforeText, afterText] = row.querySelectorAll('.compare span')
+  const [beforeText, afterText] = row.querySelectorAll('.compare dd')
   beforeText.textContent = original.tags.join(', ') || 'None detected'
   afterText.textContent = 'None detected'
+  link.setAttribute('aria-label', 'Download ' + name)
   results.set(row, { name, blob, url })
 }
 
@@ -100,10 +123,12 @@ async function processFiles(files) {
       $('#status').textContent = 'Cleaning image ' + (index + 1) + ' of ' + files.length + '…'
       const row = document.importNode($('#row').content.firstElementChild, true)
       row.querySelector('h3').textContent = file.name
+      row.querySelector('.remove').setAttribute('aria-label', 'Remove ' + file.name)
       row.querySelector('.remove').onclick = () => remove(row)
       try {
         await clean(file, row)
       } catch (error) {
+        row.classList.add('failed')
         row.querySelectorAll('img,.compare,a').forEach(node => node.remove())
         row.querySelector('small').className = 'error'
         row.querySelector('small').textContent = error instanceof RangeError ? 'Damaged or unsupported image.' : error.message
@@ -122,24 +147,27 @@ $('#files').onchange = event => {
   processFiles([...event.target.files])
   event.target.value = ''
 }
-$('#sample').onclick = async () => {
-  const blob = await (await fetch(sample)).blob()
-  processFiles([new File([blob], 'alpine-dawn.png', { type: 'image/png' })])
+$('#clear').onclick = () => {
+  for (const row of [...$('#list').children]) remove(row)
+  $('#pick').focus()
 }
-$('#clear').onclick = () => [...$('#list').children].forEach(remove)
-const drop = $('#drop')
-drop.ondragover = event => {
+
+const drag = $('#drag')
+document.addEventListener('dragover', event => {
+  if (!event.dataTransfer.types.includes('Files')) return
   event.preventDefault()
-  drop.classList.add('drag')
-}
-drop.ondragleave = event => {
-  if (!drop.contains(event.relatedTarget)) drop.classList.remove('drag')
-}
-drop.ondrop = event => {
+  if (!busy) drag.hidden = false
+})
+document.addEventListener('dragleave', event => {
+  if (!event.relatedTarget) drag.hidden = true
+})
+document.addEventListener('drop', event => {
   event.preventDefault()
-  drop.classList.remove('drag')
+  drag.hidden = true
   processFiles([...event.dataTransfer.files])
-}
+})
+window.addEventListener('blur', () => { drag.hidden = true })
+
 $('#zip').onclick = async () => {
   busy = true
   refresh()
