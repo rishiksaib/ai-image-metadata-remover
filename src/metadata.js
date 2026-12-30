@@ -3,33 +3,111 @@ const ascii = new TextDecoder('latin1')
 const invalid = () => { throw Error('Damaged or unsupported image.') }
 const animated = () => { throw Error('Please choose a still image. Animation is unsupported.') }
 
+// Inspect only metadata fields. These labels describe what a file declares,
+// never a conclusion about its pixels or the authenticity of a signature.
+function inspectText(text, state) {
+  if (/\/digitalsourcetype\/trainedAlgorithmicMedia\b/i.test(text)) {
+    state.ai.add('AI generation label')
+  }
+  if (/\/digitalsourcetype\/compositeWithTrainedAlgorithmicMedia\b/i.test(text)) {
+    state.ai.add('AI composite label')
+  }
+  if (/\b(?:AI[- ]generated|generated (?:by|with|using) (?:an? )?AI)\b/i.test(text)) {
+    state.ai.add('AI generation mentioned')
+  }
+  if (/\b(?:Stable Diffusion|ComfyUI|Midjourney|DALL[· -]E[ -]?\d*|Adobe Firefly|NovelAI|InvokeAI)\b/i.test(text)) {
+    state.ai.add('AI tool mentioned')
+  }
+  if (/\bNegative prompt:|Steps:\s*\d+,\s*Sampler:|["']class_type["']\s*:\s*["'](?:KSampler|CLIPTextEncode)/i.test(text)) {
+    state.ai.add('AI prompt / settings')
+  }
+}
+
 function inspectExif(bytes, state) {
   state.tags.add('EXIF')
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length)
   const little = view.getUint16(0) === 0x4949
   const short = n => view.getUint16(n, little)
+  const long = n => view.getUint32(n, little)
   if ((!little && short(0) !== 0x4d4d) || short(2) !== 42) invalid()
-  const start = view.getUint32(4, little)
-  const length = short(start)
-  for (let i = 0; i < length; i++) {
-    const p = start + 2 + i * 12
-    const tag = short(p)
-    if (tag === 0x8825) state.tags.add('GPS location')
-    if (tag === 0x010f || tag === 0x0110) state.tags.add('Camera')
-    if (tag === 0x0132) state.tags.add('Date & time')
-    if (tag === 0x0112 && short(p + 8) > 1) state.rotate = true
+
+  // Only follow the camera's EXIF subdirectory once. Optional text can be
+  // malformed and still be removed by dropping the whole EXIF segment.
+  const primary = long(4)
+  let subdirectory
+  let remainingText = 262144
+  function readDirectory(start, root) {
+    if (start + 2 > bytes.length) return
+    const length = short(start)
+    if (start + 2 + length * 12 > bytes.length) return
+    for (let i = 0; i < length; i++) {
+      const p = start + 2 + i * 12
+      const tag = short(p)
+      if (tag === 0x8825) state.tags.add('GPS location')
+      if (tag === 0x010f || tag === 0x0110) state.tags.add('Camera')
+      if (tag === 0x0132 || tag === 0x9003) state.tags.add('Date & time')
+      if (root && tag === 0x0112 && short(p + 8) > 1) state.rotate = true
+      if (root && tag === 0x8769) subdirectory = long(p + 8)
+      if (![0x010e, 0x0131, 0x9286, 0x9c9c, 0x02bc].includes(tag)) continue
+      const count = long(p + 4)
+      const offset = count <= 4 ? p + 8 : long(p + 8)
+      if (!remainingText || offset + count > bytes.length) continue
+      const size = Math.min(count, 65536, remainingText)
+      remainingText -= size
+      const text = ascii.decode(bytes.subarray(offset, offset + size)).replace(/\0/g, '').trim()
+      if (!text || (tag === 0x9286 && /^(UNICODE|ASCII|JIS)$/i.test(text))) continue
+      if (tag === 0x010e) state.tags.add('Image description')
+      if (tag === 0x9286 || tag === 0x9c9c) state.tags.add('Comment')
+      if (tag === 0x0131) state.tags.add('Software')
+      if (tag === 0x02bc) state.tags.add('XMP')
+      inspectText(text, state)
+    }
+  }
+  readDirectory(primary, true)
+  if (subdirectory && subdirectory !== primary) readDirectory(subdirectory, false)
+}
+
+const storeUUID = [0x63, 0x32, 0x70, 0x61, 0, 0x11, 0, 0x10, 0x80, 0, 0, 0xaa, 0, 0x38, 0x9b, 0x71]
+
+function inspectManifest(data, state, type) {
+  // JPEG APP11 can also hold unrelated JUMBF blocks. The C2PA manifest
+  // store is identified by the UUID in the top-level description box.
+  const offset = type === 'JUMBF' && data[0] === 0x4a && data[1] === 0x50 ? 8 : 0
+  const header = ascii.decode(data.subarray(offset, offset + 64))
+  const description = header.indexOf('jumd', 8)
+  const isStore = header.slice(4, 8) === 'jumb' && description >= 0 &&
+    storeUUID.every((byte, i) => data[offset + description + 4 + i] === byte)
+  if (isStore || type === 'C2PA') {
+    state.credentials = true
+  } else if (!state.credentials) state.tags.add('JUMBF')
+  if (state.credentials) {
+    // A manifest may refer to an AI-created ingredient. Do not treat it
+    // as a claim that the whole file was generated.
+    const text = ascii.decode(data)
+    if (/\/digitalsourcetype\/(?:compositeWithTrainedAlgorithmicMedia|trainedAlgorithmicMedia)\b/i.test(text)) {
+      state.ai.add('AI source mentioned in C2PA')
+    }
   }
 }
 
 function identify(data, state, fallback) {
+  if (fallback === 'JUMBF' || fallback === 'C2PA') return inspectManifest(data, state, fallback)
   const head = ascii.decode(data.subarray(0, 128))
   if (head.startsWith('Exif\0\0')) return inspectExif(data.subarray(6), state)
   if (fallback === 'EXIF') return inspectExif(data, state)
-  if (/^(prompt|workflow|parameters|negative prompt)\0/i.test(head)) {
-    state.tags.add(/^workflow/i.test(head) ? 'AI workflow' : 'AI prompt / settings')
+  if (fallback === 'PNG text' && /^(prompt|workflow|parameters|negative prompt)\0/i.test(head)) {
+    state.ai.add(/^workflow/i.test(head) ? 'AI workflow' : 'AI prompt / settings')
   } else if (/xmp|http:\/\/ns.adobe.com\/xap/i.test(head)) {
     state.tags.add('XMP')
   } else state.tags.add(fallback)
+
+  if (['PNG text', 'XMP', 'Comment', 'IPTC / Photoshop'].includes(fallback) || /xmp|ns.adobe.com\/xap/i.test(head)) {
+    const text = ascii.decode(data.subarray(0, 262144))
+    if (/^(description|image description)\0/i.test(head) || /<dc:description\b/i.test(text)) {
+      state.tags.add('Image description')
+    }
+    inspectText(text, state)
+  }
 }
 
 function png(bytes, view, state) {
@@ -44,7 +122,7 @@ function png(bytes, view, state) {
     else {
       const label = {
         eXIf: 'EXIF', tEXt: 'PNG text', zTXt: 'PNG text', iTXt: 'PNG text',
-        caBX: 'Content credentials', iCCP: 'Color profile', tIME: 'Date & time',
+        caBX: 'JUMBF', iCCP: 'Color profile', tIME: 'Date & time',
       }[type]
       identify(bytes.subarray(p + 8, end - 4), state, label || 'PNG ancillary data')
     }
@@ -116,7 +194,7 @@ function webp(bytes, view, state) {
       parts.push(chunk)
     } else if (['ALPH', 'VP8 ', 'VP8L'].includes(type)) parts.push(bytes.subarray(p, end))
     else identify(bytes.subarray(p + 8, p + 8 + size), state,
-      { 'XMP ': 'XMP', EXIF: 'EXIF', ICCP: 'Color profile' }[type] || 'WebP ancillary data')
+      { 'XMP ': 'XMP', EXIF: 'EXIF', ICCP: 'Color profile', C2PA: 'C2PA' }[type] || 'WebP ancillary data')
     p = end
   }
   if (p !== bytes.length) invalid()
@@ -127,7 +205,7 @@ function webp(bytes, view, state) {
 export function strip(buffer) {
   const bytes = new Uint8Array(buffer)
   const view = new DataView(buffer)
-  const state = { tags: new Set(), rotate: false }
+  const state = { tags: new Set(), ai: new Set(), credentials: false, rotate: false }
   let type, parts
   if (view.getUint16(0) === 0xffd8) {
     type = 'image/jpeg'
@@ -139,5 +217,12 @@ export function strip(buffer) {
     type = 'image/webp'
     parts = webp(bytes, view, state)
   } else throw Error('Choose a JPEG, PNG or WebP image.')
-  return { blob: new Blob(parts, { type }), tags: [...state.tags], rotate: state.rotate }
+  return {
+    blob: new Blob(parts, { type }),
+    tags: [...state.ai, ...(state.credentials ? ['Content Credentials (C2PA)'] : []), ...state.tags],
+    other: [...state.tags],
+    ai: [...state.ai],
+    credentials: state.credentials,
+    rotate: state.rotate,
+  }
 }

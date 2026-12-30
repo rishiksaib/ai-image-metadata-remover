@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Remove AI prompts, ComfyUI workflows, EXIF, GPS and XMP from JPEG, PNG and WebP images in your browser. Free, private, open source.">
+  <meta name="description" content="Check images for AI generation metadata and embedded Content Credentials (C2PA). Remove prompts, workflows, EXIF and GPS from JPG, PNG and WebP files locally.">
   <link rel="icon" href="/icon.svg">
-  <title>PixelClean — Image metadata remover by Rishik Sai</title>
+  <title>PixelClean — AI image metadata remover by Rishik Sai</title>
   <script type="module" src="/src/main.js"></script>
 </head>
 <body>
@@ -20,8 +20,8 @@
   <main>
     <section id="drop" aria-labelledby="title">
       <div class="intro">
-        <h1 id="title">Remove image <br>metadata</h1>
-        <p class="lead">Clear GPS coordinates, camera details and AI prompts before you share a photo.</p>
+        <h1 id="title">Remove AI image <br>metadata</h1>
+        <p class="lead">Check for AI prompts, generation settings and Content Credentials (C2PA). Remove them along with GPS and camera details.</p>
         <input type="file" id="files" multiple accept="image/png,image/jpeg,image/webp" hidden>
         <div class="actions">
           <button id="pick" class="primary"><i data-icon="Plus"></i><span>Choose images</span></button>
@@ -35,18 +35,16 @@
           <img id="photo" alt="Delicate Arch in the orange light of sunset, Utah" width="2592" height="1944" draggable="false">
           <div class="finder" aria-hidden="true"></div>
           <div class="readout" aria-live="polite">
-            <!-- EXIF values from the bundled Delicate Arch photograph. -->
             <dl id="fields">
-              <dt>Date taken</dt><dd>24 Aug 2005</dd>
-              <dt>Exposure</dt><dd>1/310 s</dd>
-              <dt>Aperture</dt><dd>f/3.3</dd>
-              <dt>ISO</dt><dd>125</dd>
+              <dt>AI metadata</dt><dd id="sample-ai"></dd>
+              <dt>Content Credentials</dt><dd id="sample-credentials"></dd>
+              <dt>Camera data</dt><dd id="sample-exif"></dd>
             </dl>
-            <p id="empty" hidden><i data-icon="Check"></i>No metadata detected</p>
+            <p id="empty" hidden><i data-icon="Check"></i>No removable metadata detected</p>
           </div>
         </div>
         <figcaption>
-          <button id="sample" disabled>Try this photo<i data-icon="ArrowUpRight"></i></button>
+          <button id="sample" disabled>Compare samples<i data-icon="ArrowUpRight"></i></button>
           <div class="switch" role="group" aria-label="Sample photo">
             <button id="before" aria-pressed="true">Original</button>
             <button id="after" aria-pressed="false" disabled>Cleaned</button>
@@ -62,13 +60,20 @@
         <button id="clear">Clear all</button>
         <button id="zip" class="primary"><i data-icon="Download"></i>Download ZIP</button>
       </div>
+      <p class="note">Missing tags don’t rule out AI use. Cameras can also add Content Credentials. PixelClean detects embedded credentials without verifying their signatures.</p>
+      <p id="demo-note" class="note" hidden>The illustration has simulated AI prompt and workflow fields. The photograph has its original camera metadata.</p>
       <div id="list"></div>
     </section>
     <template id="row">
       <article>
         <img class="preview" alt="">
         <div class="info"><h3></h3><small></small></div>
-        <dl class="compare"><dt>Original</dt><dd></dd><dt>Cleaned</dt><dd></dd></dl>
+        <dl class="compare">
+          <dt>AI metadata</dt><dd class="ai"></dd>
+          <dt>Content Credentials</dt><dd class="credentials"></dd>
+          <dt>Other metadata</dt><dd class="other"></dd>
+          <dt>Cleaned copy</dt><dd class="cleaned"></dd>
+        </dl>
         <a download><i data-icon="Download"></i>Download</a>
         <button class="remove" aria-label="Remove image"><i data-icon="X"></i></button>
       </article>
@@ -77,8 +82,13 @@
       <h2 id="faq-title">Common questions</h2>
       <div>
         <details>
+          <summary>Can I tell if an image was made with AI?</summary>
+          <p>Sometimes the file contains clues such as a prompt, a ComfyUI workflow or a label declaring AI use. Editing software and social platforms can change or erase those fields. An empty result leaves the image’s origin unknown.</p>
+          <p>Content Credentials (C2PA) can describe how a photo was captured or edited. Their presence alone says nothing about AI use. PixelClean looks for embedded C2PA data. It doesn’t verify signatures, look up external records or analyze pixels.</p>
+        </details>
+        <details>
           <summary>What gets removed?</summary>
-          <p>PixelClean strips EXIF, GPS, XMP, IPTC and embedded text. These can include camera settings, dates, locations, Stable Diffusion prompts, seeds and ComfyUI workflows. Content credentials may also be removed. Keep your originals for attribution.</p>
+          <p>PixelClean strips EXIF, GPS, XMP, IPTC and embedded text. These can include camera settings, dates, locations, Stable Diffusion prompts, seeds and ComfyUI workflows. It also removes embedded Content Credentials (C2PA) and image descriptions. Keep your originals for attribution.</p>
           <p>The results show the categories detected in each file. Dimensions, filenames and anything visible in the picture can still reveal personal details.</p>
         </details>
         <details>

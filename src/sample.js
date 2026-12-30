@@ -1,17 +1,24 @@
 import source from './delicate-arch.jpg'
+import demo from './ai-tags-demo.png'
 import { strip } from './metadata.js'
 
-// Keep the full-size demonstration JPEG out of the main JavaScript bundle.
-// Both views are local object URLs once the page has finished loading.
-export async function loadSample() {
-  const response = await fetch(source)
+async function loadFile(url, name, type) {
+  const response = await fetch(url)
   if (!response.ok) throw Error('Sample unavailable')
-  const file = new File([await response.blob()], 'delicate-arch.jpg', { type: 'image/jpeg' })
-  const { blob } = strip(await file.arrayBuffer())
-  if (strip(await blob.arrayBuffer()).tags.length) throw Error('Could not verify sample.')
+  return new File([await response.blob()], name, { type })
+}
+
+// Fetch both bundled examples once so the comparison also works offline.
+export async function loadSample() {
+  const [file, example] = await Promise.all([
+    loadFile(source, 'delicate-arch.jpg', 'image/jpeg'),
+    loadFile(demo, 'ai-tags-demo.png', 'image/png'),
+  ])
+  const scan = strip(await file.arrayBuffer())
+  if (strip(await scan.blob.arrayBuffer()).tags.length) throw Error('Could not verify sample.')
   return {
-    file,
+    file, example, scan,
     original: URL.createObjectURL(file),
-    cleaned: URL.createObjectURL(blob),
+    cleaned: URL.createObjectURL(scan.blob),
   }
 }

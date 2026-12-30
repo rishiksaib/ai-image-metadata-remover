@@ -1,18 +1,24 @@
 # AI Image Metadata Remover
 
-**PixelClean** removes embedded AI prompts, ComfyUI workflows, Stable Diffusion settings, EXIF camera details and GPS coordinates from JPEG, PNG and WebP images. Run it in your browser or host your own copy. Files stay on your device.
+**PixelClean** checks JPEG, PNG and WebP images for AI generation metadata and embedded Content Credentials (C2PA). Save a copy without prompts, workflows, image descriptions, credentials, EXIF or GPS data. Files stay on your device.
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Frishiksaib%2Fai-image-metadata-remover)
 
-![PixelClean with the Delicate Arch photograph and its original exposure settings](docs/preview.png)
+![PixelClean showing AI metadata, Content Credentials and camera data for a sample photograph](docs/preview.png)
 
 ## Try it
 
-Switch between **Original** and **Cleaned** to see the same shot with and without its camera settings. Choose **Try this photo** to run the sample JPEG through the cleaner and download your own copy.
+Choose **Compare samples** to scan a camera JPEG and an illustrated PNG with simulated AI prompt and workflow fields. The illustration demonstrates how generation tags appear in results. Switch between **Original** and **Cleaned** to see the effect on the photo.
 
 Drop your images anywhere on the page or choose them from your device. Review the detected categories, download individual copies, or save the batch as a ZIP. Your originals stay untouched.
 
-![The sample shows camera and time data in the original file and no detected fields in the cleaned copy](docs/compare.png)
+![Results for the two samples, with AI metadata and Content Credentials listed separately](docs/compare.png)
+
+## What can metadata tell me?
+
+- **AI metadata** lists recognizable prompt and workflow keys, mentions of common AI tools and AI source labels. These are clues that someone can add, change or remove. An empty result leaves the origin unknown.
+- **Content Credentials** reports embedded C2PA markers. A camera, editor or generator can attach them. PixelClean does not verify signatures, fetch remote records or decide whether an image is authentic. A marker may come from an ingredient in a composite.
+- **Cleaned copy** reports the result of scanning the output. Removing a block can remove fields the scanner does not recognize individually, including compressed text.
 
 ## Run locally
 
@@ -31,22 +37,22 @@ Open the URL printed by Vite. To verify a production build, run `npm test`, `npm
 
 | Format | Removed | Preserved in the usual case |
 | --- | --- | --- |
-| PNG | Text chunks, including prompt, parameters and workflow fields, EXIF, XMP, ICC profiles and other ancillary data | Compressed pixels, palette, transparency and basic color information |
-| JPEG | EXIF, GPS, XMP, IPTC, comments, embedded thumbnails and other application segments | Compressed scans and Adobe color transform marker |
-| WebP | EXIF, XMP, ICC profiles and unrecognized chunks | VP8 or VP8L image data and alpha |
+| PNG | Text chunks, including prompt, parameters and workflow fields, caBX (C2PA), EXIF, XMP, ICC profiles and other ancillary data | Compressed pixels, palette, transparency and basic color information |
+| JPEG | EXIF, GPS, XMP, IPTC, comments, APP11 (including C2PA), embedded thumbnails and other application segments | Compressed scans and Adobe color transform marker |
+| WebP | C2PA, EXIF, XMP, ICC profiles and unrecognized chunks | VP8 or VP8L image data and alpha |
 
 The [container parser](src/metadata.js) reads blocks directly. The browser verifies the cleaned copy by scanning it again and decoding the image. Labels describe detected categories. They may miss details inside a removed block. For a second check, inspect a downloaded file locally with ExifTool.
 
 - **Privacy.** The app bundles fonts, icons and the sample. Once the page loads you can disconnect and keep working. Filenames, visible details, dimensions and data encoded in pixels can still reveal information.
 - **Orientation and color.** The browser renders images with non-default EXIF orientation to keep them upright. This may re-encode pixels or fall back to PNG. Removing an ICC profile may change the appearance of colors.
 - **Limits.** Use static images up to 25 MB each and batches up to 100 MB. Large pixel dimensions may exceed your browser's memory. Animated PNG and WebP files are rejected.
-- **Provenance.** Cleaning can discard content credentials. Keep original files for attribution and provenance. This tool does not remove SynthID or visible watermarks. Follow the disclosure rules where you publish.
+- **Provenance.** Cleaning removes embedded Content Credentials. Keep original files for attribution and provenance. This tool does not remove SynthID or visible watermarks. Follow the disclosure rules where you publish.
 
 ## Sample and credits
 
 [Delicate arch sunset.jpg](https://commons.wikimedia.org/wiki/File:Delicate_arch_sunset.jpg) by Palacemusic is bundled under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). This license also applies to the photo as shown in the screenshots and the metadata-stripped copy. Please keep this credit and license with any redistributed copies. The MIT license covers the project code.
 
-The demo caption lists four EXIF values from that photograph. If you change the sample, update the caption in `index.html`, its credit and the sample test. The cleaner scans the downloaded file independently of the caption.
+The sample readout uses the same scanner as your own files. If you replace the photo, update its credit, alt text and sample test.
 
 ## Contributing
 

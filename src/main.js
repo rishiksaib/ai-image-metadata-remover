@@ -18,6 +18,8 @@ function theme(dark) {
 theme(matchMedia('(prefers-color-scheme: dark)').matches)
 $('#theme').onclick = () => theme(!document.documentElement.classList.contains('dark'))
 
+const aiLabel = scan => scan.ai.join(', ') || 'None detected'
+const credentialLabel = scan => scan.credentials ? 'C2PA detected' : 'None detected'
 let sample
 function showSample(cleaned) {
   $('#photo').src = cleaned ? sample.cleaned : sample.original
@@ -29,12 +31,15 @@ function showSample(cleaned) {
 
 loadSample().then(data => {
   sample = data
+  $('#sample-ai').textContent = aiLabel(data.scan)
+  $('#sample-credentials').textContent = credentialLabel(data.scan)
+  $('#sample-exif').textContent = data.scan.tags.includes('EXIF') ? 'EXIF detected' : 'None detected'
   showSample(false)
   $('#before').onclick = () => showSample(false)
   $('#after').onclick = () => showSample(true)
   $('#after').disabled = false
   $('#sample').disabled = busy
-  $('#sample').onclick = () => processFiles([sample.file])
+  $('#sample').onclick = () => processFiles([sample.example, sample.file])
 }).catch(() => {
   $('#demo').hidden = true
 })
@@ -46,6 +51,7 @@ const size = n => n >= 1e6 ? (n / 1e6).toFixed(2) + ' MB' : Math.ceil(n / 1000) 
 function refresh() {
   const any = !!$('#list').children.length
   $('#results').hidden = !any
+  $('#demo-note').hidden = !$('#list .demo-file')
   document.body.classList.toggle('has-results', any)
   $('#pick span').textContent = any ? 'Add images' : 'Choose images'
   $('#sample').disabled = busy || !sample
@@ -95,9 +101,11 @@ async function clean(file, row) {
   link.href = url
   row.querySelector('small').textContent = [size(file.size) + ' → ' + size(blob.size), ext.toUpperCase(),
     preview.naturalWidth + ' × ' + preview.naturalHeight, original.rotate && 'Re-encoded for orientation'].filter(Boolean).join(' · ')
-  const [beforeText, afterText] = row.querySelectorAll('.compare dd')
-  beforeText.textContent = original.tags.join(', ') || 'None detected'
-  afterText.textContent = 'None detected'
+  if (file === sample?.example) row.classList.add('demo-file')
+  row.querySelector('.ai').textContent = aiLabel(original)
+  row.querySelector('.credentials').textContent = credentialLabel(original)
+  row.querySelector('.other').textContent = original.other.join(', ') || 'None detected'
+  row.querySelector('.cleaned').textContent = original.tags.length ? 'Removed all detected fields' : 'No fields to remove'
   link.setAttribute('aria-label', 'Download ' + name)
   results.set(row, { name, blob, url })
 }

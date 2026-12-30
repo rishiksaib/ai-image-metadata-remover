@@ -8,7 +8,7 @@ function fixture(path) {
 }
 
 for (const [name, expected] of [
-  ['fixtures/sample.png', ['AI prompt / settings', 'AI workflow', 'XMP']],
+  ['../src/ai-tags-demo.png', ['AI prompt / settings', 'AI workflow', 'XMP']],
   ['fixtures/pic.jpg', ['EXIF', 'GPS location', 'Camera']],
   ['fixtures/pic.webp', ['EXIF', 'GPS location', 'Camera']],
   ['fixtures/rot.jpg', ['EXIF', 'GPS location', 'Camera']],
@@ -32,7 +32,7 @@ for (const [name, expected] of [
 
 test('rejects damaged images and unsupported input', () => {
   assert.throws(() => strip(new ArrayBuffer(10)))
-  for (const name of ['fixtures/sample.png', 'fixtures/pic.jpg', 'fixtures/pic.webp']) {
+  for (const name of ['../src/ai-tags-demo.png', 'fixtures/pic.jpg', 'fixtures/pic.webp']) {
     assert.throws(() => strip(fixture(name).slice(0, -1)))
   }
 })
@@ -47,7 +47,7 @@ test('discards a comment between JPEG scans and ignores escaped markers', async 
 })
 
 test('refuses animated containers instead of losing frames', () => {
-  const png = fixture('fixtures/sample.png')
+  const png = fixture('../src/ai-tags-demo.png')
   new Uint8Array(png).set(Buffer.from('acTL'), 37)
   assert.throws(() => strip(png), /Animation/)
   const webp = fixture('fixtures/pic.webp')
@@ -71,4 +71,72 @@ test('the sample photo loses EXIF data and retains its original JPEG scans', asy
   }
   assert.ok(scan(output).length > 1000000)
   assert.deepEqual(scan(output), scan(input))
+})
+
+function jpgSegment(marker, content) {
+  const jpg = Buffer.from(fixture('fixtures/pic.jpg'))
+  const header = Buffer.from([255, marker, 0, 0])
+  header.writeUInt16BE(content.length + 2, 2)
+  return Uint8Array.from(Buffer.concat([jpg.subarray(0, 2), header, content, jpg.subarray(2)])).buffer
+}
+
+test('detects and removes an AI tool mention in the EXIF image description', async () => {
+  const description = Buffer.from('Made with Stable Diffusion\0')
+  const directory = Buffer.from('45786966000049492a000800000001000e010200000000001a00000000000000', 'hex')
+  directory.writeUInt32LE(description.length, 20)
+  const scan = strip(jpgSegment(0xe1, Buffer.concat([directory, description])))
+  assert.ok(scan.tags.includes('Image description'))
+  assert.deepEqual(scan.ai, ['AI tool mentioned'])
+  assert.equal(scan.credentials, false)
+  assert.equal(Buffer.from(await scan.blob.arrayBuffer()).includes('Stable Diffusion'), false)
+})
+
+test('distinguishes an XMP generation label from a generic image description', async () => {
+  const makeXmp = value => Buffer.from('http://ns.adobe.com/xap/1.0/\0<x:xmpmeta>' + value + '</x:xmpmeta>')
+  const xmp = makeXmp('<DigitalSourceType>http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia</DigitalSourceType>')
+  const scan = strip(jpgSegment(0xe1, xmp))
+  assert.deepEqual(scan.ai, ['AI generation label'])
+  assert.equal(scan.credentials, false)
+  assert.deepEqual(strip(await scan.blob.arrayBuffer()).tags, [])
+  const plain = strip(jpgSegment(0xe1, makeXmp('<dc:description>AI conference</dc:description>')))
+  assert.ok(plain.other.includes('Image description'))
+  assert.deepEqual(plain.ai, [])
+  const declared = strip(jpgSegment(0xe1, makeXmp('<dc:description>AI-generated artwork</dc:description>')))
+  assert.deepEqual(declared.ai, ['AI generation mentioned'])
+})
+
+// Synthetic container headers test detection only, without asserting authenticity.
+const store = Buffer.from('000000266a756d620000001e6a756d646332706100110010800000aa00389b71036332706100', 'hex')
+const jp = Buffer.from('4a50021100000001', 'hex')
+test('recognizes C2PA separately from generic JPEG JUMBF data', async () => {
+  const data = Buffer.concat([jp, store])
+  const scan = strip(jpgSegment(0xeb, data))
+  assert.equal(scan.credentials, true)
+  assert.deepEqual(scan.ai, [])
+  assert.equal(Buffer.from(await scan.blob.arrayBuffer()).includes('jumdc2pa'), false)
+  const other = Buffer.from(data)
+  other[jp.length + 16] = 0
+  const generic = strip(jpgSegment(0xeb, other))
+  assert.equal(generic.credentials, false)
+  assert.ok(generic.tags.includes('JUMBF'))
+})
+
+test('PNG caBX and WebP C2PA blocks are detected and removed independently of AI fields', async () => {
+  const png = Buffer.from(fixture('../src/ai-tags-demo.png'))
+  const webp = Buffer.from(fixture('fixtures/pic.webp'))
+  const pngHeader = Buffer.from('0000002663614258', 'hex')
+  const webpHeader = Buffer.from('4332504126000000', 'hex')
+  const examples = [
+    Buffer.concat([png.subarray(0, 33), pngHeader, store, Buffer.alloc(4), png.subarray(33)]),
+    Buffer.concat([webp, webpHeader, store]),
+  ]
+  examples[1].writeUInt32LE(examples[1].length - 8, 4)
+  for (const input of examples) {
+    const result = strip(Uint8Array.from(input).buffer)
+    assert.ok(result.credentials)
+    assert.equal(result.ai.length, result.blob.type === 'image/png' ? 2 : 0)
+    const data = await result.blob.arrayBuffer()
+    assert.equal(Buffer.from(data).includes('jumdc2pa'), false)
+    assert.equal(strip(data).credentials, false)
+  }
 })
